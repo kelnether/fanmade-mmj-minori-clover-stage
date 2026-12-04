@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analytics Studio · Clover Stage</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍀</text></svg>"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/css/studio.css" />
+  </head>
+  <body>
+    <!-- Global Header with Live Telemetry Status Pill -->
+    <header class="topbar">
+      <div class="nav-inner">
+        <a class="brand" href="/" aria-label="Clover Stage home"
+          ><i class="clover-mark" aria-hidden="true"><b></b><b></b><b></b><b></b></i>Clover Stage<span
+            class="brand-period"
+            >.</span
+          ></a
+        >
+        <nav aria-label="Workspace">
+          <a href="/">Stage</a><a href="/analytics.html" aria-current="page">Analytics Studio</a>
+        </nav>
+        <div class="topbar-controls">
+          <a class="telemetry-pill" href="/api/telemetry/export" download>Export live JSONL</a>
+        </div>
+      </div>
+    </header>
+    <main class="studio-shell">
+      <section class="studio-banner">
+        <div>
+          <p class="eyebrow"><span class="mini-line"></span> CLOVER STAGE / ANALYTICS</p>
+          <h1>Analytics Studio<span>.</span></h1>
+          <p id="studioMeta" role="status">Loading report…</p>
+        </div>
+        <div class="source-switcher">
+          <div class="segmented" aria-label="Dataset">
+            <button id="srcLiveBtn" aria-pressed="true">Live sessions</button
+            ><button id="srcSandboxBtn" aria-pressed="false">Synthetic cohort</button>
+          </div>
+          <button id="rerunEtlBtn" class="btn-secondary">Rebuild report</button>
+        </div>
+      </section>
+      <div id="reportBody" hidden>
+        <div class="dataset-line">
+          <h2 id="studioTitle"></h2>
+          <span id="stamp"></span>
+        </div>
+        <div class="kpi-row">
+          <section class="kpi-card">
+            <h3>Players / sessions</h3>
+            <strong id="kpiSessions">—</strong><span id="kpiRunsSub"></span>
+          </section>
+          <section class="kpi-card">
+            <h3>Validated events</h3>
+            <strong id="kpiEvents">—</strong><span id="kpiDqSub"></span>
+          </section>
+          <section class="kpi-card">
+            <h3>Mean onset timing</h3>
+            <strong id="kpiCleanOffset">—</strong><span id="kpiCleanStd"></span>
+          </section>
+          <section class="kpi-card">
+            <h3>Unmatched inputs</h3>
+            <strong id="kpiGhosts">—</strong><span id="kpiGhostSplit"></span>
+          </section>
+        </div>
+        <div class="chart-grid">
+          <section class="chart-card">
+            <h2>Session funnel</h2>
+            <p class="chart-sub">Sessions that reached each step in order.</p>
+            <div id="funnelContainer"></div>
+          </section>
+          <section class="chart-card">
+            <h2>Timing distribution</h2>
+            <p class="chart-sub" id="histSummary"></p>
+            <div class="legend"><span>All measured deltas</span><span>Measured onsets</span></div>
+            <div id="dualHistogram" class="dual-hist"></div>
+            <div class="histogram-axis">
+              <span>Early · −150 ms</span><span>On beat</span><span>+150 ms · Late</span>
+            </div>
+          </section>
+        </div>
+        <section class="chart-card">
+          <h2>Timing by track &amp; difficulty</h2>
+          <p class="chart-sub">
+            Each player contributes one median from at least eight measured hits. Intervals resample
+            players and appear from five players per group.
+          </p>
+          <div id="cohortTable"></div>
+        </section>
+        <section class="chart-card">
+          <h2>Run calibration</h2>
+          <p class="chart-sub">
+            Suggested settings use at least 12 measured onsets from one performance. Apply a setting with
+            the timing slider in rooftop rehearsal.
+          </p>
+          <div id="calibration"></div>
+        </section>
+        <div class="chart-grid">
+          <section class="chart-card">
+            <h2>Lane accuracy</h2>
+            <p class="chart-sub">Judgements and extra taps by key.</p>
+            <div id="lanes"></div>
+            <h3>Note types</h3>
+            <div id="notes"></div>
+          </section>
+          <section class="chart-card">
+            <h2>Song progression</h2>
+            <p class="chart-sub">Mean stamina and grit in each tenth of a track.</p>
+            <div class="legend meter-legend"><span>Stamina</span><span>Grit</span></div>
+            <div id="timeseriesContainer"></div>
+          </section>
+        </div>
+        <section class="chart-card">
+          <h2>Rehearsal notes</h2>
+          <p class="chart-sub">Observations from the selected dataset.</p>
+          <div id="insightsGrid"></div>
+        </section>
+        <div class="chart-grid">
+          <section class="chart-card">
+            <h2>Player profiles</h2>
+            <p class="chart-sub">Rule-based profiles for up to twelve players.</p>
+            <div id="players"></div>
+          </section>
+          <section class="chart-card">
+            <h2>Loadout choices</h2>
+            <p class="chart-sub">Committed selections and accuracy in completed runs.</p>
+            <div id="affinity"></div>
+          </section>
+        </div>
+        <section class="chart-card">
+          <h2>Data quality</h2>
+          <div id="quality"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/js/analyticsDashboard.js"></script>
+  </body>
+</html>

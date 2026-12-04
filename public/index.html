@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TOMORROW'S CLOVER — Minori's Hopeful Stage (MMJ Fan Game)</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍀</text></svg>"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Global Header with Live Telemetry Status Pill -->
+    <header class="topbar">
+      <div class="nav-inner">
+        <a class="brand" href="/" aria-label="Clover Stage home"
+          ><i class="clover-mark" aria-hidden="true"><b></b><b></b><b></b><b></b></i>Clover Stage<span
+            class="brand-period"
+            >.</span
+          ></a
+        >
+        <nav aria-label="Workspace">
+          <a href="/" aria-current="page">Stage</a><a href="/analytics.html">Analytics Studio</a>
+        </nav>
+        <div class="topbar-controls">
+          <label class="volume-control"
+            >Volume <input id="volumeSlider" type="range" min="0" max="100" value="72"
+          /></label>
+          <button
+            id="openTelemetryBtn"
+            class="telemetry-pill"
+            type="button"
+            aria-controls="telemetryDrawer"
+          >
+            Events <strong id="pillSentCount">0</strong>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <!-- SCREEN 1: TITLE SCREEN -->
+      <section id="screen-title" class="screen active">
+        <article class="hero-card">
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <span class="mini-line"></span> MORE MORE JUMP! <span class="sep">/</span> FAN RHYTHM GAME
+            </p>
+            <h1>
+              Tomorrow’s<br /><em>Clover<span>.</span></em>
+            </h1>
+            <p class="hero-subtitle">
+              Meet Minori on the rooftop. Pick a partner, find your rhythm, and bring a little hope to
+              the stage.
+            </p>
+            <div class="hero-actions">
+              <button class="btn-primary" id="startPrepBtn">Enter rooftop prep</button
+              ><button class="text-button" id="heroInspectBtn">Inspect events</button>
+            </div>
+          </div>
+          <figure class="hero-art">
+            <img
+              src="/art/rooftop.webp"
+              alt="Minori reaches out with a microphone at a sunlit rooftop rehearsal."
+              fetchpriority="high"
+            />
+            <figcaption><span>LEAD VOCAL</span>Minori Hanasato</figcaption>
+          </figure>
+        </article>
+        <section class="setlist" aria-labelledby="setlistTitle">
+          <div class="section-line">
+            <h2 id="setlistTitle">The setlist<span>.</span></h2>
+            <p>Choose a track to rehearse</p>
+          </div>
+          <div class="track-grid" id="homeTracks"></div>
+        </section>
+        <footer class="game-footer">
+          <span>Tomorrow’s Clover · Unofficial fan project</span
+          ><span>Four lanes <i></i> D / F / J / K</span>
+        </footer>
+      </section>
+
+      <!-- SCREEN 2: IDOL PREP & STORY VIGNETTE -->
+      <section id="screen-prep" class="screen">
+        <div class="page-heading">
+          <p class="eyebrow">MORE MORE JUMP! <span class="sep">/</span> BACKSTAGE</p>
+          <h1>Rooftop rehearsal<span>.</span></h1>
+        </div>
+        <div class="prep-grid">
+          <!-- Left Column: Minori Pre-Live Story Interaction -->
+          <div class="panel story-panel">
+            <div class="panel-header">
+              <span class="tag-apricot" id="vignetteLocation">Miyamasuzaka Rooftop</span>
+              <button id="nextVignetteBtn" class="btn-ghost btn-sm" type="button">Another moment</button>
+            </div>
+
+            <img class="story-art" src="/art/rooftop.webp" alt="Minori at rooftop practice" />
+            <div class="portrait-banner">
+              <div>
+                <h3 id="vignetteSpeaker">Minori Hanasato</h3>
+                <p class="partner-note">with <span id="vignettePartnerLabel">Haruka</span></p>
+              </div>
+            </div>
+            <p id="vignetteLine" class="story-dialogue"></p>
+
+            <div id="vignetteChoices" class="choices-stack"></div>
+
+            <div id="vignetteReplyBox" class="reply-box hidden">
+              <p id="vignetteReplyText"></p>
+              <span id="vignetteBonusTag" class="bonus-pill"></span>
+            </div>
+          </div>
+
+          <!-- Right Column: Song, Outfit, Partner & Training Loadout -->
+          <div class="panel loadout-panel">
+            <h2>Build your live set</h2>
+
+            <div class="field-group">
+              <label class="field-label">Track</label>
+              <div id="songSelector" class="card-options"></div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label">Difficulty</label>
+                <div id="difficultySelector" class="pill-options"></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="noteSpeedSlider">
+                  Note speed <strong id="noteSpeedVal">1.0x</strong>
+                </label>
+                <input id="noteSpeedSlider" type="range" min="0.7" max="1.7" step="0.1" value="1.0" />
+              </div>
+            </div>
+
+            <div class="offset-control field-group">
+              <label class="field-label" for="audioOffset"
+                >Timing offset <output id="offsetValue">0 ms</output></label
+              ><input type="range" id="audioOffset" min="-150" max="150" step="1" value="0" />
+            </div>
+            <details class="loadout-detail">
+              <summary>Lead outfit <span id="selectedOutfit"></span></summary>
+              <div id="outfitSelector" class="card-options compact"></div>
+            </details>
+            <details class="loadout-detail">
+              <summary>Partner cheer <span id="selectedPartner"></span></summary>
+              <div id="partnerSelector" class="card-options compact"></div>
+            </details>
+            <details class="loadout-detail">
+              <summary>Rooftop training <span id="selectedTraining"></span></summary>
+              <div id="trainingSelector" class="card-options compact"></div>
+            </details>
+            <div class="prep-footer">
+              <button id="backToTitleBtn" class="btn-secondary" type="button">Back to title</button>
+              <button id="launchLiveBtn" class="btn-primary btn-lg" type="button">Start live</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: STAGE LIVE RHYTHM SCREEN -->
+      <section id="screen-live" class="screen">
+        <div class="live-hud">
+          <div class="hud-left">
+            <div class="hud-song" id="hudSongTitle">Clover's First Step!</div>
+            <div class="progress-track">
+              <div id="hudProgressFill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="hud-meters">
+            <div class="meter-box">
+              <span class="meter-label">Stamina</span>
+              <div class="meter-bar"><div id="hudStaminaFill" class="meter-fill stamina"></div></div>
+            </div>
+            <div class="meter-box">
+              <span class="meter-label">Grit / Skill [SPACE]</span>
+              <div class="meter-bar"><div id="hudGritFill" class="meter-fill grit"></div></div>
+            </div>
+            <div class="meter-box">
+              <span class="meter-label" id="hudFeverLabel">Fever Gauge</span>
+              <div class="meter-bar"><div id="hudFeverFill" class="meter-fill fever"></div></div>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div class="score-readout">
+              <span class="score-caption">HOPE SCORE</span>
+              <strong id="hudScore">0</strong>
+            </div>
+            <span id="hudShieldBadge" class="shield-badge hidden">🛡️ ×1</span>
+            <button id="abortLiveBtn" class="btn-secondary btn-sm" type="button">Leave live</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="stageCanvas"></canvas>
+        </div>
+        <div class="controls-hint">
+          <button class="btn-secondary" id="cheerBtn" disabled>Partner cheer</button> Keys:
+          <strong>D</strong> <strong>F</strong> <strong>J</strong> <strong>K</strong> (or click lanes) •
+          Golden Clovers grant bonus Hope &amp; Stamina • Press <strong>SPACE</strong> when Grit ≥ 45 for
+          Partner Cheer!
+        </div>
+      </section>
+
+      <!-- SCREEN 4: LIVE RESULTS & TIMING HISTOGRAM -->
+      <section id="screen-results" class="screen">
+        <div class="results-card">
+          <div class="results-header">
+            <div id="resRankBadge" class="rank-circle">S</div>
+            <div>
+              <span class="tag-clover">STAGE LIVE COMPLETE</span>
+              <h2 id="resSongTitle">Clover's First Step!</h2>
+              <p id="resMinoriComment" class="results-quote"></p>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span>Final Hope Score</span>
+              <strong id="resScore">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>Max Combo</span>
+              <strong id="resMaxCombo">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>Accuracy</span>
+              <strong id="resAccuracy">0%</strong>
+            </div>
+            <div class="stat-tile">
+              <span>Golden Clovers</span>
+              <strong id="resClovers">0</strong>
+            </div>
+          </div>
+
+          <div class="judgement-breakdown">
+            <div class="j-pill perfect">PERFECT <strong id="resPerfect">0</strong></div>
+            <div class="j-pill great">GREAT <strong id="resGreat">0</strong></div>
+            <div class="j-pill good">GOOD <strong id="resGood">0</strong></div>
+            <div class="j-pill miss">MISS <strong id="resMiss">0</strong></div>
+          </div>
+
+          <!-- Micro-Telemetry Timing Offset Preview -->
+          <div class="timing-box">
+            <div class="timing-header">
+              <strong>Captured Timing Offset Distribution (Early −ms vs. Late +ms)</strong>
+              <span id="resTimingSummary">Mean: 0.0 ms • Std: 0.0 ms</span>
+            </div>
+            <div id="timingHistogram" class="histogram-bars"></div>
+            <div class="histogram-axis">
+              <span>−120ms (Early)</span>
+              <span>0ms (Exact Beat)</span>
+              <span>+120ms (Late)</span>
+            </div>
+          </div>
+
+          <div class="results-actions">
+            <button id="playAgainBtn" class="btn-primary btn-lg" type="button">Back to rehearsal</button>
+            <button id="resultsInspectBtn" class="btn-secondary" type="button">Inspect events</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SLIDE-OVER TELEMETRY COLLECTOR INSPECTOR DRAWER -->
+    <aside
+      id="telemetryDrawer"
+      class="telemetry-drawer hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawerTitle"
+    >
+      <div class="drawer-header">
+        <div>
+          <h3 id="drawerTitle">Event inspector</h3>
+          <p class="drawer-sub">Local collection · validated event batches</p>
+        </div>
+        <button
+          aria-label="Close event inspector"
+          id="closeTelemetryBtn"
+          class="btn-ghost"
+          type="button"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="kv-grid">
+          <div><span>Player ID:</span> <code id="inspPlayerId">-</code></div>
+          <div><span>Session ID:</span> <code id="inspSessionId">-</code></div>
+          <div><span>Client delivery</span> <strong id="inspClientCounts">0 / 0</strong></div>
+          <div><span>Stored events</span> <strong id="inspDbEvents">0</strong></div>
+          <div><span>Note judgements</span> <strong id="inspDbJudgements">0</strong></div>
+          <div><span>Completed / total runs</span> <strong id="inspDbRuns">0</strong></div>
+        </div>
+
+        <div class="drawer-actions">
+          <button id="flushNowBtn" class="btn-secondary btn-sm" type="button">Flush queue</button>
+          <button id="refreshServerBtn" class="btn-secondary btn-sm" type="button">
+            Refresh totals
+          </button>
+          <a id="exportJsonlLink" class="btn-primary btn-sm" href="/api/telemetry/export" download>
+            Export all events
+          </a>
+        </div>
+
+        <div class="storage-paths" id="inspStoragePaths"></div>
+
+        <h4>Event Counts by Type (Server Confirmed)</h4>
+        <div id="inspEventChips" class="event-type-chips"></div>
+
+        <h4>Recent Captured Events (Latest First)</h4>
+        <div id="inspRecentStream" class="event-stream"></div>
+      </div>
+    </aside>
+
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>
