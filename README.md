@@ -2,7 +2,7 @@
 
 A four-lane rhythm game starring Minori Hanasato and MORE MORE JUMP!, with a local analytics studio for the notes you actually play. Choose a rooftop conversation, build a live set and follow one performance from the first input to a queryable warehouse.
 
-[中文上手与 GitHub 上传指南](docs/QUICKSTART.zh-CN.md) · [Event dictionary](docs/TELEMETRY_SCHEMA.md) · [Analytics methods](docs/ANALYTICS_PIPELINE.md)
+[Event dictionary](docs/TELEMETRY_SCHEMA.md) · [Analytics methods](docs/ANALYTICS_PIPELINE.md)
 
 ![Desktop game home with Minori at rooftop rehearsal and three selectable tracks](docs/screenshots/stage-home.jpg)
 
