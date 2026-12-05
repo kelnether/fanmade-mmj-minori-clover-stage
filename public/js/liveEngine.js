@@ -518,13 +518,27 @@ export class CloverLiveEngine {
   }
 
   _updateSimulation(nowMs) {
-    // Trigger musical section callout banners synced to song.arrangement
+    // Trigger musical section callout banners synced to song.arrangement or MIR sections
     if (nowMs >= 0 && this.song.arrangement) {
       const barMs = (60 / this.song.bpm) * 4000;
       const curBar = Math.floor(nowMs / barMs);
       if (curBar !== this.lastSectionBar && curBar < this.song.arrangement.length) {
         this.lastSectionBar = curBar;
         const label = this.song.arrangement[curBar]?.sectionLabel;
+        if (label) {
+          this.sectionBanner = {
+            text: label,
+            expiresPerfMs: performance.now() + 2200,
+          };
+        }
+      }
+    } else if (nowMs >= 0 && this.song.mirAnalysis?.sections) {
+      const secIdx = this.song.mirAnalysis.sections.findIndex(
+        (s) => nowMs >= s.startMs && nowMs < s.endMs,
+      );
+      if (secIdx >= 0 && secIdx !== this.lastSectionBar) {
+        this.lastSectionBar = secIdx;
+        const label = this.song.mirAnalysis.sections[secIdx]?.label;
         if (label) {
           this.sectionBanner = {
             text: label,
@@ -838,22 +852,39 @@ export class CloverLiveEngine {
     // 3. Draw Scrolling 4/4 Measure & Beat Grid Lines + Falling Notes
     const visibleAheadMs = 1550 / this.noteSpeed;
     const pxPerMs = judgeY / visibleAheadMs;
-    const msPerBeat = (60 / this.song.bpm) * 1000;
+    const mirBeats = this.song.mirAnalysis?.beatTimesMs;
 
-    const firstBeatIdx = Math.max(0, Math.floor((nowMs - 120) / msPerBeat));
-    const lastBeatIdx = Math.ceil((nowMs + visibleAheadMs) / msPerBeat);
-    for (let b = firstBeatIdx; b <= lastBeatIdx; b += 1) {
-      const beatMs = b * msPerBeat;
-      if (beatMs > this.song.durationMs - 600) break;
-      const by = judgeY - (beatMs - nowMs) * pxPerMs;
-      if (by < 0 || by > judgeY + 4) continue;
-      const isBarLine = b % 4 === 0;
-      ctx.strokeStyle = isBarLine ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.07)";
-      ctx.lineWidth = isBarLine ? 1.6 : 1;
-      ctx.beginPath();
-      ctx.moveTo(trackLeft + 2, by);
-      ctx.lineTo(trackLeft + trackWidth - 2, by);
-      ctx.stroke();
+    if (mirBeats && mirBeats.length > 0) {
+      for (let i = 0; i < mirBeats.length; i += 1) {
+        const beat = mirBeats[i];
+        if (beat.timeMs < nowMs - 120) continue;
+        if (beat.timeMs > nowMs + visibleAheadMs) break;
+        const by = judgeY - (beat.timeMs - nowMs) * pxPerMs;
+        if (by < 0 || by > judgeY + 4) continue;
+        ctx.strokeStyle = beat.isDownbeat ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.07)";
+        ctx.lineWidth = beat.isDownbeat ? 1.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(trackLeft + 2, by);
+        ctx.lineTo(trackLeft + trackWidth - 2, by);
+        ctx.stroke();
+      }
+    } else {
+      const msPerBeat = (60 / this.song.bpm) * 1000;
+      const firstBeatIdx = Math.max(0, Math.floor((nowMs - 120) / msPerBeat));
+      const lastBeatIdx = Math.ceil((nowMs + visibleAheadMs) / msPerBeat);
+      for (let b = firstBeatIdx; b <= lastBeatIdx; b += 1) {
+        const beatMs = b * msPerBeat;
+        if (beatMs > this.song.durationMs - 600) break;
+        const by = judgeY - (beatMs - nowMs) * pxPerMs;
+        if (by < 0 || by > judgeY + 4) continue;
+        const isBarLine = b % 4 === 0;
+        ctx.strokeStyle = isBarLine ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.07)";
+        ctx.lineWidth = isBarLine ? 1.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(trackLeft + 2, by);
+        ctx.lineTo(trackLeft + trackWidth - 2, by);
+        ctx.stroke();
+      }
     }
 
     // Simultaneous Chord Horizontal Tie-Bars (drawn right behind note heads)

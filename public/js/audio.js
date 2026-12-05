@@ -33,10 +33,17 @@ export class IdolSynthAudio {
     this._schedulerTimer = null;
     this._activeSong = null;
 
-    // Preview state
+    // Preview & custom AudioBuffer playback state
     this._previewTimer = null;
     this._previewStopTimeout = null;
     this._previewSongId = null;
+    this._previewBufferSource = null;
+    this._customBufferSource = null;
+  }
+
+  async decodeAudioFile(arrayBuffer) {
+    const ctx = this.ensureContext();
+    return ctx.decodeAudioData(arrayBuffer);
   }
 
   ensureContext() {
@@ -240,6 +247,36 @@ export class IdolSynthAudio {
     if (this._songPlaying) return false;
 
     const ctx = this.ensureContext();
+
+    // Custom decoded AudioBuffer preview (plays 8.5s slice from MIR-detected Chorus!)
+    if (song.audioBuffer) {
+      const startSec = Math.max(
+        0,
+        Math.min(Math.max(0, song.audioBuffer.duration - 2), song.previewStartSec || 0),
+      );
+      const playDur = Math.min(8.5, Math.max(1.0, song.audioBuffer.duration - startSec));
+      const src = ctx.createBufferSource();
+      const envGain = ctx.createGain();
+      src.buffer = song.audioBuffer;
+      const now = ctx.currentTime + 0.03;
+      envGain.gain.setValueAtTime(0.001, now);
+      envGain.gain.linearRampToValueAtTime(0.85, now + 0.25);
+      envGain.gain.setValueAtTime(0.85, now + Math.max(0.3, playDur - 0.45));
+      envGain.gain.exponentialRampToValueAtTime(0.001, now + playDur);
+      src.connect(envGain).connect(this.musicGain);
+      src.start(now, startSec, playDur + 0.05);
+      this._previewBufferSource = src;
+      this._previewSongId = song.id;
+      this._previewStopTimeout = window.setTimeout(
+        () => {
+          this._previewSongId = null;
+          this._previewBufferSource = null;
+        },
+        Math.ceil(playDur * 1000) + 120,
+      );
+      return true;
+    }
+
     const startBar = song.previewStartBar || 0;
     const previewBars = song.arrangement.slice(startBar, startBar + 4);
     if (previewBars.length === 0) return false;
@@ -285,6 +322,15 @@ export class IdolSynthAudio {
 
   stopPreview() {
     this._previewSongId = null;
+    if (this._previewBufferSource) {
+      try {
+        this._previewBufferSource.stop();
+        this._previewBufferSource.disconnect();
+      } catch {
+        // Already stopped
+      }
+      this._previewBufferSource = null;
+    }
     if (this._previewTimer) {
       clearInterval(this._previewTimer);
       this._previewTimer = null;
@@ -325,7 +371,34 @@ export class IdolSynthAudio {
       }
     }
 
+    // Custom decoded AudioBuffer track: sample-accurate hardware start at songTime = 0ms
+    if (song.audioBuffer) {
+      if (this._clockMode === "ctx") {
+        this._startCustomBufferAt(this._songStartCtxTime, 0);
+      }
+      return;
+    }
+
     this._schedulerTimer = window.setInterval(() => this._runScheduler(), 60);
+  }
+
+  _startCustomBufferAt(whenCtxSec, offsetSec = 0) {
+    if (!this._activeSong?.audioBuffer || !this.ctx) return;
+    if (this._customBufferSource) {
+      try {
+        this._customBufferSource.stop();
+        this._customBufferSource.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    const src = this.ctx.createBufferSource();
+    const trackGain = this.ctx.createGain();
+    src.buffer = this._activeSong.audioBuffer;
+    trackGain.gain.value = 0.88;
+    src.connect(trackGain).connect(this.musicGain);
+    src.start(Math.max(this.ctx.currentTime, whenCtxSec), Math.max(0, offsetSec));
+    this._customBufferSource = src;
   }
 
   getSongTimeMs() {
@@ -344,12 +417,28 @@ export class IdolSynthAudio {
     if (running) {
       this._songStartCtxTime = this.ctx.currentTime - perfSongMs / 1000;
       this._clockMode = "ctx";
+      if (this._activeSong?.audioBuffer && !this._customBufferSource) {
+        if (perfSongMs < 0) {
+          this._startCustomBufferAt(this.ctx.currentTime - perfSongMs / 1000, 0);
+        } else {
+          this._startCustomBufferAt(this.ctx.currentTime, perfSongMs / 1000);
+        }
+      }
     }
     return perfSongMs;
   }
 
   stopSong() {
     this._songPlaying = false;
+    if (this._customBufferSource) {
+      try {
+        this._customBufferSource.stop();
+        this._customBufferSource.disconnect();
+      } catch {
+        // Already stopped
+      }
+      this._customBufferSource = null;
+    }
     if (this._schedulerTimer) {
       clearInterval(this._schedulerTimer);
       this._schedulerTimer = null;

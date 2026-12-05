@@ -6,6 +6,10 @@
 
 import { IdolSynthAudio } from "./audio.js";
 import {
+  createCustomSongFromAudioBuffer,
+  exportCustomChartBundle,
+} from "./autoCharter.js";
+import {
   DIFFICULTIES,
   MINORI_OUTFITS,
   MMJ_CHARACTERS,
@@ -187,8 +191,11 @@ function renderLoadoutOptions() {
   if (statsEl) {
     const totalSec = Math.round(activeSong.durationMs / 1000);
     const durStr = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
-    statsEl.textContent = `Chart: ${chartStats.totalNotes} notes (${chartStats.nps} NPS) · ${chartStats.holds} holds · ${chartStats.chords} jump chords · 🍀 ${chartStats.clovers} clovers · ${durStr}`;
+    const srcTag = activeSong.isCustomAudio ? "MIR Auto-Chart" : "Studio Chart";
+    statsEl.textContent = `${srcTag}: ${chartStats.totalNotes} notes (${chartStats.nps} NPS) · ${chartStats.holds} holds · ${chartStats.chords} jump chords · 🍀 ${chartStats.clovers} clovers · ${durStr}`;
   }
+
+  renderMirStudioPanel(activeSong);
 
   // 2. Difficulties
   const diffWrap = document.getElementById("difficultySelector");
@@ -293,6 +300,8 @@ function startStageLive() {
     note_speed: state.noteSpeed,
     audio_offset_ms: state.audioOffsetMs,
     story_cheer_bonus: state.chosenDialogueBonus,
+    is_custom_audio: Boolean(song.isCustomAudio),
+    beat_confidence: song.mirAnalysis?.beatConfidence ?? null,
   });
 
   document.getElementById("hudSongTitle").textContent =
@@ -437,12 +446,69 @@ telemetry.onUpdate((snap) => {
 function initApp() {
   renderVignette();
   renderLoadoutOptions();
+  renderHomeTracks();
 
+  const fileInput = document.getElementById("customAudioInput");
+  const openPicker = () => fileInput?.click();
+  document.getElementById("importAudioBtn")?.addEventListener("click", openPicker);
+  document.getElementById("homeImportAudioBtn")?.addEventListener("click", openPicker);
+  fileInput?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file) void handleCustomAudioFile(file);
+    fileInput.value = "";
+  });
+
+  // Drag & Drop support on the Track section
+  const dropZone = document.getElementById("trackDropZone");
+  if (dropZone) {
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("drag-over");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("drag-over");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) void handleCustomAudioFile(file);
+    });
+  }
+
+  // MIR BPM adjustment & JSON export tools
+  document.getElementById("mirHalfBpmBtn")?.addEventListener("click", () => {
+    const song = SONGS.find((s) => s.id === state.selectedSongId);
+    if (song?.isCustomAudio) rechartActiveCustomSong(song.bpm * 0.5);
+  });
+  document.getElementById("mirDoubleBpmBtn")?.addEventListener("click", () => {
+    const song = SONGS.find((s) => s.id === state.selectedSongId);
+    if (song?.isCustomAudio) rechartActiveCustomSong(song.bpm * 2.0);
+  });
+  document.getElementById("mirApplyBpmBtn")?.addEventListener("click", () => {
+    const val = Number(document.getElementById("mirCustomBpmInput")?.value);
+    if (val) rechartActiveCustomSong(val);
+  });
+  document.getElementById("mirExportJsonBtn")?.addEventListener("click", () => {
+    const song = SONGS.find((s) => s.id === state.selectedSongId);
+    if (!song?.isCustomAudio) return;
+    const bundle = exportCustomChartBundle(song);
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${song.id}.cloverchart.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+function renderHomeTracks() {
+  const homeTracksEl = document.getElementById("homeTracks");
+  if (!homeTracksEl) return;
+  homeTracksEl.innerHTML = "";
   SONGS.forEach((song, i) => {
     const totalSec = Math.round(song.durationMs / 1000);
     const durStr = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
     const button = document.createElement("button");
-    button.className = `track-card track-${i}`;
+    button.className = `track-card track-${i % 5}`;
     button.innerHTML = `<span class="record-sleeve" aria-hidden="true"><i></i></span>
       <span class="track-info"><small>${song.sleeveTag || "Stage track"}</small><strong>${song.title}</strong><span>${song.bpm} BPM · ${durStr}</span></span>`;
     button.addEventListener("click", () => {
@@ -450,8 +516,133 @@ function initApp() {
       renderLoadoutOptions();
       document.getElementById("startPrepBtn").click();
     });
-    document.getElementById("homeTracks").append(button);
+    homeTracksEl.append(button);
   });
+}
+
+function renderMirStudioPanel(song) {
+  const box = document.getElementById("mirStudioBox");
+  if (!box) return;
+  if (!song?.isCustomAudio || !song.mirAnalysis) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  const mir = song.mirAnalysis;
+  document.getElementById("mirSummaryLabel").textContent =
+    `MIR Beat Grid: ${song.bpm} BPM (${Math.round(mir.beatConfidence * 100)}% lock · ${mir.onsetCount} onsets)`;
+  const bpmInput = document.getElementById("mirCustomBpmInput");
+  if (bpmInput) bpmInput.value = song.bpm;
+
+  const secCounts = {};
+  for (const s of mir.sections || []) {
+    secCounts[s.kind] = (secCounts[s.kind] || 0) + 1;
+  }
+  const chorusStartMin = Math.floor((song.previewStartSec || 0) / 60);
+  const chorusStartRem = String(Math.round((song.previewStartSec || 0) % 60)).padStart(2, "0");
+  document.getElementById("mirSectionLegend").textContent =
+    `Detected ${mir.sections.length} structural sections · Chorus preview anchored at ${chorusStartMin}:${chorusStartRem} (green bars = Chorus peak)`;
+
+  const canvas = document.getElementById("mirWaveformCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const peaks = mir.waveformPeaks || [];
+  const barW = w / Math.max(1, peaks.length);
+  peaks.forEach((pk, idx) => {
+    const tMs = ((idx + 0.5) / peaks.length) * song.durationMs;
+    const sec = (mir.sections || []).find((s) => tMs >= s.startMs && tMs <= s.endMs);
+    const kind = sec?.kind || "verse";
+    ctx.fillStyle =
+      kind === "chorus" || kind === "finale_chorus"
+        ? "#58a546"
+        : kind === "prechorus"
+          ? "#df9a4f"
+          : "#98a69e";
+    const bh = Math.max(3, pk * (h - 10));
+    ctx.fillRect(idx * barW + 0.8, (h - bh) / 2, Math.max(1.5, barW - 1.6), bh);
+  });
+
+  // Highlight Chorus preview anchor
+  const prevX = ((song.previewStartSec * 1000) / Math.max(1, song.durationMs)) * w;
+  ctx.strokeStyle = "#d96b43";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(prevX, 2);
+  ctx.lineTo(prevX, h - 2);
+  ctx.stroke();
+}
+
+async function handleCustomAudioFile(file) {
+  if (!file) return;
+  const statsEl = document.getElementById("chartStatsSummary");
+  if (statsEl) statsEl.textContent = `Analyzing "${file.name}" (STFT + Beat Tracking + Choreography)…`;
+
+  try {
+    audio.stopPreview();
+    const arrayBuffer = await file.arrayBuffer();
+    const audioBuffer = await audio.decodeAudioFile(arrayBuffer);
+    const customSong = createCustomSongFromAudioBuffer(audioBuffer, file.name);
+    customSong._sourceFileName = file.name;
+
+    const existingIdx = SONGS.findIndex((s) => s.id === customSong.id);
+    if (existingIdx >= 0) {
+      SONGS[existingIdx] = customSong;
+    } else {
+      SONGS.unshift(customSong);
+    }
+
+    state.selectedSongId = customSong.id;
+    renderHomeTracks();
+    renderLoadoutOptions();
+
+    if (telemetry.currentScreen === "title") {
+      switchScreen("story_prep");
+    }
+
+    telemetry.track("settings_updated", "navigation", {
+      setting_key: "custom_audio_imported",
+      old_value: null,
+      new_value: {
+        song_id: customSong.id,
+        detected_bpm: customSong.bpm,
+        duration_ms: customSong.durationMs,
+        beat_confidence: customSong.mirAnalysis.beatConfidence,
+        breeze_notes: customSong.customCharts.breeze.length,
+        spotlight_notes: customSong.customCharts.spotlight.length,
+        encore_notes: customSong.customCharts.encore.length,
+      },
+    });
+  } catch (err) {
+    if (statsEl) {
+      statsEl.textContent = `Could not decode audio file (${err?.message || "unsupported format"}). Try MP3, WAV, OGG, FLAC, or M4A.`;
+    }
+  }
+}
+
+function rechartActiveCustomSong(newBpm) {
+  const song = SONGS.find((s) => s.id === state.selectedSongId);
+  if (!song?.isCustomAudio || !song.audioBuffer) return;
+  const clampedBpm = Math.max(60, Math.min(240, Math.round(Number(newBpm) * 2) / 2));
+  if (!Number.isFinite(clampedBpm)) return;
+
+  audio.stopPreview();
+  const rebuilt = createCustomSongFromAudioBuffer(
+    song.audioBuffer,
+    song._sourceFileName || song.title,
+    clampedBpm,
+  );
+  rebuilt._sourceFileName = song._sourceFileName;
+  const idx = SONGS.findIndex((s) => s.id === song.id);
+  if (idx >= 0) SONGS[idx] = rebuilt;
+  state.selectedSongId = rebuilt.id;
+  renderHomeTracks();
+  renderLoadoutOptions();
+}
 
   const previewBtn = document.getElementById("previewTrackBtn");
   if (previewBtn) {

@@ -71,7 +71,12 @@
         <section class="setlist" aria-labelledby="setlistTitle">
           <div class="section-line">
             <h2 id="setlistTitle">The setlist<span>.</span></h2>
-            <p>Choose a track to rehearse</p>
+            <p>
+              Choose a track or
+              <button id="homeImportAudioBtn" class="inline-link-btn" type="button">
+                import your own music
+              </button>
+            </p>
           </div>
           <div class="track-grid" id="homeTracks"></div>
         </section>
@@ -116,15 +121,57 @@
           <div class="panel loadout-panel">
             <h2>Build your live set</h2>
 
-            <div class="field-group">
+            <div class="field-group" id="trackDropZone">
               <div class="track-header-row">
                 <label class="field-label">Track</label>
-                <button id="previewTrackBtn" class="btn-ghost btn-sm" type="button">
-                  ♪ Preview chorus
-                </button>
+                <div class="track-actions">
+                  <button id="importAudioBtn" class="btn-ghost btn-sm" type="button">
+                    + Import audio (Auto-Chart)
+                  </button>
+                  <button id="previewTrackBtn" class="btn-ghost btn-sm" type="button">
+                    ♪ Preview chorus
+                  </button>
+                </div>
               </div>
+              <input
+                id="customAudioInput"
+                type="file"
+                accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac"
+                hidden
+              />
               <div id="songSelector" class="card-options"></div>
               <p id="chartStatsSummary" class="chart-stats-line"></p>
+
+              <!-- MIR Auto-Charter Inspector (visible when a custom audio track is selected) -->
+              <div id="mirStudioBox" class="mir-studio-box hidden">
+                <div class="mir-studio-head">
+                  <span id="mirSummaryLabel">MIR Auto-Charter</span>
+                  <div class="mir-bpm-tools">
+                    <button id="mirHalfBpmBtn" class="btn-ghost btn-xs" type="button" title="Halve BPM">
+                      ½×
+                    </button>
+                    <button id="mirDoubleBpmBtn" class="btn-ghost btn-xs" type="button" title="Double BPM">
+                      2×
+                    </button>
+                    <input
+                      id="mirCustomBpmInput"
+                      type="number"
+                      min="60"
+                      max="240"
+                      step="0.5"
+                      aria-label="Custom BPM override"
+                    />
+                    <button id="mirApplyBpmBtn" class="btn-ghost btn-xs" type="button">
+                      Re-chart
+                    </button>
+                    <button id="mirExportJsonBtn" class="btn-ghost btn-xs" type="button">
+                      ⬇ .json
+                    </button>
+                  </div>
+                </div>
+                <canvas id="mirWaveformCanvas" width="520" height="54"></canvas>
+                <p id="mirSectionLegend" class="mir-legend"></p>
+              </div>
             </div>
 
             <div class="field-row">

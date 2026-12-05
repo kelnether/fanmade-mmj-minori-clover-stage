@@ -520,6 +520,9 @@ const TWO_HAND_CHORDS = [
  * Every charted note lands on a real audible melody note or drum fill transient!
  */
 export function buildChart(song, difficultyId = "spotlight") {
+  if (song.customCharts && song.customCharts[difficultyId]) {
+    return song.customCharts[difficultyId];
+  }
   const msPerBeat = (60 / song.bpm) * 1000;
   const msPer16th = msPerBeat / 4;
   const minRestAfterNoteMs = difficultyId === "breeze" ? 180 : 125;
