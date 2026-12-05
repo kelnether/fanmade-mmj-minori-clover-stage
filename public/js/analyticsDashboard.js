@@ -12,6 +12,8 @@ const node = (tag, text, cls) => {
 const trackNames = {
   clovers_first_step: "Clover’s First Step!",
   blue_penguin_sky: "Blue Penguin & Apricot Sky",
+  peach_wink_symphony: "Peach-Colored Wink!",
+  aqua_ribbon_serenade: "Aqua Ribbon Serenade",
   more_jump_tomorrow: "MORE! JUMP! TOMORROW!",
 };
 let source = "live";

@@ -360,8 +360,8 @@ input[type="range"] {
 }
 .track-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 13px;
 }
 .track-card {
   min-width: 0;
@@ -395,6 +395,12 @@ input[type="range"] {
   background: repeating-linear-gradient(55deg, #b3d3e8 0 7px, #94b2d7 7px 10px, #b3d3e8 10px 18px);
 }
 .track-2 .record-sleeve {
+  background: repeating-linear-gradient(125deg, #f9c5dc 0 8px, #e79dbe 8px 10px, #f9c5dc 10px 19px);
+}
+.track-3 .record-sleeve {
+  background: repeating-linear-gradient(65deg, #bde9e2 0 8px, #90cfc6 8px 10px, #bde9e2 10px 19px);
+}
+.track-4 .record-sleeve {
   background: repeating-linear-gradient(145deg, #cee59d 0 8px, #a6cc7f 8px 11px, #cee59d 11px 19px);
 }
 .record-sleeve i {
@@ -410,6 +416,12 @@ input[type="range"] {
   --peach: #c0d4fb;
 }
 .track-2 i {
+  --peach: #f8bed7;
+}
+.track-3 i {
+  --peach: #b5ebe1;
+}
+.track-4 i {
   --peach: #cedf9b;
 }
 .track-info {
@@ -567,6 +579,22 @@ summary {
   margin-left: 6px;
   color: var(--green);
   font-weight: 500;
+}
+.track-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.track-header-row .field-label {
+  margin-bottom: 0;
+}
+.chart-stats-line {
+  margin-top: 7px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .card-options {
   display: grid;

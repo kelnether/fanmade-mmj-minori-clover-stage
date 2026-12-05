@@ -13,6 +13,7 @@ import {
   SONGS,
   STORY_VIGNETTES,
   buildChart,
+  getChartStats,
 } from "./gameData.js";
 import { CloverLiveEngine } from "./liveEngine.js";
 import { TelemetryCollector } from "./telemetry.js";
@@ -42,7 +43,16 @@ const screens = {
   results: document.getElementById("screen-results"),
 };
 
+function updatePreviewButtonLabel() {
+  const btn = document.getElementById("previewTrackBtn");
+  if (!btn) return;
+  const active = audio.isPreviewing(state.selectedSongId);
+  btn.textContent = active ? "■ Stop preview" : "♪ Preview chorus";
+}
+
 function switchScreen(screenKey) {
+  audio.stopPreview();
+  updatePreviewButtonLabel();
   Object.entries(screens).forEach(([k, el]) => {
     el.classList.toggle("active", k === screenKey);
   });
@@ -159,12 +169,26 @@ function renderLoadoutOptions() {
     btn.className = `option-card ${song.id === state.selectedSongId ? "active" : ""}`;
     btn.innerHTML = `<strong>${song.title}</strong><small>${song.bpm} BPM • ${song.subtitle}</small>`;
     btn.addEventListener("click", () => {
+      const changed = state.selectedSongId !== song.id;
+      if (changed && audio.isPreviewing(state.selectedSongId)) {
+        audio.stopPreview();
+      }
       audio.playUiClick();
       state.selectedSongId = song.id;
       renderLoadoutOptions();
+      updatePreviewButtonLabel();
     });
     songWrap.appendChild(btn);
   });
+
+  const activeSong = SONGS.find((s) => s.id === state.selectedSongId) || SONGS[0];
+  const chartStats = getChartStats(activeSong, state.selectedDifficulty);
+  const statsEl = document.getElementById("chartStatsSummary");
+  if (statsEl) {
+    const totalSec = Math.round(activeSong.durationMs / 1000);
+    const durStr = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
+    statsEl.textContent = `Chart: ${chartStats.totalNotes} notes (${chartStats.nps} NPS) · ${chartStats.holds} holds · ${chartStats.chords} jump chords · 🍀 ${chartStats.clovers} clovers · ${durStr}`;
+  }
 
   // 2. Difficulties
   const diffWrap = document.getElementById("difficultySelector");
@@ -414,12 +438,13 @@ function initApp() {
   renderVignette();
   renderLoadoutOptions();
 
-  const trackLabels = ["Sunny debut pop", "Rooftop duet", "Full unit finale"];
   SONGS.forEach((song, i) => {
+    const totalSec = Math.round(song.durationMs / 1000);
+    const durStr = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
     const button = document.createElement("button");
     button.className = `track-card track-${i}`;
     button.innerHTML = `<span class="record-sleeve" aria-hidden="true"><i></i></span>
-      <span class="track-info"><small>${trackLabels[i]}</small><strong>${song.title}</strong><span>${song.bpm} BPM · 0:${song.durationMs / 1000}</span></span>`;
+      <span class="track-info"><small>${song.sleeveTag || "Stage track"}</small><strong>${song.title}</strong><span>${song.bpm} BPM · ${durStr}</span></span>`;
     button.addEventListener("click", () => {
       state.selectedSongId = song.id;
       renderLoadoutOptions();
@@ -427,6 +452,15 @@ function initApp() {
     });
     document.getElementById("homeTracks").append(button);
   });
+
+  const previewBtn = document.getElementById("previewTrackBtn");
+  if (previewBtn) {
+    previewBtn.addEventListener("click", () => {
+      const song = SONGS.find((s) => s.id === state.selectedSongId) || SONGS[0];
+      audio.playPreview(song);
+      updatePreviewButtonLabel();
+    });
+  }
   const offset = document.getElementById("audioOffset");
   offset.value = state.audioOffsetMs;
   const displayOffset = () => {

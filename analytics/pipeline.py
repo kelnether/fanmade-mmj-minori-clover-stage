@@ -33,9 +33,11 @@ LANE_HAND = {0: "Left", 1: "Left", 2: "Right", 3: "Right"}
 LANE_ZONE = {0: "Outer", 1: "Inner", 2: "Inner", 3: "Outer"}
 
 SONG_DURATIONS_MS = {
-    "clovers_first_step": 38000.0,
-    "blue_penguin_sky": 41000.0,
-    "more_jump_tomorrow": 44000.0,
+    "clovers_first_step": 46500.0,
+    "blue_penguin_sky": 46717.0,
+    "peach_wink_symphony": 44833.0,
+    "aqua_ribbon_serenade": 45500.0,
+    "more_jump_tomorrow": 44577.0,
 }
 
 

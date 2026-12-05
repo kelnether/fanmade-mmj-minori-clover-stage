@@ -46,14 +46,30 @@ export class CloverLiveEngine {
     this.audioOffsetMs = config.audioOffsetMs || 0;
     this.storyCheerBonus = config.storyCheerBonus || 0;
 
+    // Pre-compute simultaneous chord pairs for horizontal tie-bar rendering
+    const notesByTime = new Map();
+    for (const n of config.chart) {
+      if (!notesByTime.has(n.timeMs)) notesByTime.set(n.timeMs, []);
+      notesByTime.get(n.timeMs).push(n.lane);
+    }
+
     // Build runtime state for notes
-    this.notes = config.chart.map((n) => ({
-      ...n,
-      headJudged: false,
-      tailJudged: n.type !== "hold",
-      holding: false,
-      missed: false,
-    }));
+    this.notes = config.chart.map((n) => {
+      const peers = notesByTime.get(n.timeMs) || [];
+      return {
+        ...n,
+        isSimulChord: peers.length >= 2,
+        chordMinLane: peers.length >= 2 ? Math.min(...peers) : n.lane,
+        chordMaxLane: peers.length >= 2 ? Math.max(...peers) : n.lane,
+        headJudged: false,
+        tailJudged: n.type !== "hold",
+        holding: false,
+        missed: false,
+      };
+    });
+
+    this.lastSectionBar = -1;
+    this.sectionBanner = null;
 
     this.maxStamina = 100 + (this.outfit.maxStaminaBonus || 0);
     this.stamina = this.maxStamina;
@@ -502,6 +518,22 @@ export class CloverLiveEngine {
   }
 
   _updateSimulation(nowMs) {
+    // Trigger musical section callout banners synced to song.arrangement
+    if (nowMs >= 0 && this.song.arrangement) {
+      const barMs = (60 / this.song.bpm) * 4000;
+      const curBar = Math.floor(nowMs / barMs);
+      if (curBar !== this.lastSectionBar && curBar < this.song.arrangement.length) {
+        this.lastSectionBar = curBar;
+        const label = this.song.arrangement[curBar]?.sectionLabel;
+        if (label) {
+          this.sectionBanner = {
+            text: label,
+            expiresPerfMs: performance.now() + 2200,
+          };
+        }
+      }
+    }
+
     // Expire Fever if ended
     if (this.feverActive && nowMs >= this.feverEndsAtMs) {
       this.feverActive = false;
@@ -530,6 +562,15 @@ export class CloverLiveEngine {
           judgement: "MISS",
         });
       } else if (note.type === "hold" && note.holding && !note.tailJudged) {
+        // Gentle hold-ribbon sparkle feedback along the judgement line
+        if (Math.random() < 0.32 && this.viewW) {
+          this._spawnParticles(
+            this._laneCenterX(note.lane),
+            this._judgeLineY(),
+            LANE_COLORS[note.lane],
+            1,
+          );
+        }
         const tailTimeMs = note.timeMs + note.durationMs;
         if (nowMs >= tailTimeMs) {
           note.holding = false;
@@ -794,9 +835,47 @@ export class CloverLiveEngine {
       ctx.fillText(LANE_LABELS[l], cx, judgeY + 36);
     }
 
-    // 3. Draw Falling Notes
+    // 3. Draw Scrolling 4/4 Measure & Beat Grid Lines + Falling Notes
     const visibleAheadMs = 1550 / this.noteSpeed;
     const pxPerMs = judgeY / visibleAheadMs;
+    const msPerBeat = (60 / this.song.bpm) * 1000;
+
+    const firstBeatIdx = Math.max(0, Math.floor((nowMs - 120) / msPerBeat));
+    const lastBeatIdx = Math.ceil((nowMs + visibleAheadMs) / msPerBeat);
+    for (let b = firstBeatIdx; b <= lastBeatIdx; b += 1) {
+      const beatMs = b * msPerBeat;
+      if (beatMs > this.song.durationMs - 600) break;
+      const by = judgeY - (beatMs - nowMs) * pxPerMs;
+      if (by < 0 || by > judgeY + 4) continue;
+      const isBarLine = b % 4 === 0;
+      ctx.strokeStyle = isBarLine ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.07)";
+      ctx.lineWidth = isBarLine ? 1.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(trackLeft + 2, by);
+      ctx.lineTo(trackLeft + trackWidth - 2, by);
+      ctx.stroke();
+    }
+
+    // Simultaneous Chord Horizontal Tie-Bars (drawn right behind note heads)
+    const drawnChordTimes = new Set();
+    for (const note of this.notes) {
+      if (!note.isSimulChord || note.missed || note.headJudged) continue;
+      if (drawnChordTimes.has(note.timeMs)) continue;
+      const headDeltaMs = note.timeMs - nowMs;
+      if (headDeltaMs > visibleAheadMs + 100) break;
+      if (headDeltaMs < -150) continue;
+      drawnChordTimes.add(note.timeMs);
+
+      const y = judgeY - headDeltaMs * pxPerMs;
+      const x1 = this._laneCenterX(note.chordMinLane);
+      const x2 = this._laneCenterX(note.chordMaxLane);
+      ctx.strokeStyle = "rgba(255, 224, 102, 0.88)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x2, y);
+      ctx.stroke();
+    }
 
     for (const note of this.notes) {
       if (note.missed) continue;
@@ -817,10 +896,14 @@ export class CloverLiveEngine {
         const tailY = judgeY - tailDeltaMs * pxPerMs;
         const ribbonTop = Math.min(headY, tailY);
         const ribbonH = Math.max(6, Math.abs(headY - tailY));
-        ctx.fillStyle = this._hexWithAlpha(LANE_COLORS[note.lane], note.holding ? 0.72 : 0.46);
+        ctx.fillStyle = this._hexWithAlpha(LANE_COLORS[note.lane], note.holding ? 0.76 : 0.48);
         ctx.beginPath();
         ctx.roundRect(cx - laneW * 0.28, ribbonTop, laneW * 0.56, ribbonH, 8);
         ctx.fill();
+
+        // Center stripe inside hold ribbon
+        ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.fillRect(cx - 2, ribbonTop + 4, 4, Math.max(2, ribbonH - 8));
 
         // Tail cap
         ctx.fillStyle = "#FFFFFF";
@@ -835,10 +918,59 @@ export class CloverLiveEngine {
         ctx.beginPath();
         ctx.roundRect(cx - laneW * 0.38, headY - 10, laneW * 0.76, 20, 9);
         ctx.fill();
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = note.isSimulChord ? "#FFE066" : "#FFFFFF";
+        ctx.lineWidth = note.isSimulChord ? 2.6 : 2;
         ctx.stroke();
+
+        // Crisp center highlight on 16th off-beat syncopation notes
+        if (note.offbeat) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.beginPath();
+          ctx.roundRect(cx - laneW * 0.16, headY - 3, laneW * 0.32, 6, 3);
+          ctx.fill();
+        }
       }
+    }
+
+    // Center-Runway Partner Cheer Ready Indicator (right in player's peripheral vision!)
+    if (nowMs >= 0 && this.grit >= 45) {
+      const pulse = 0.75 + 0.25 * Math.sin(performance.now() * 0.01);
+      ctx.save();
+      ctx.fillStyle = this._hexWithAlpha("#FFE066", 0.18 * pulse);
+      ctx.strokeStyle = this._hexWithAlpha("#FFE066", 0.85 * pulse);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(w * 0.5 - 118, judgeY - 66, 236, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FFE066";
+      ctx.font = "800 11px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("★ [SPACE] PARTNER CHEER READY! ★", w * 0.5, judgeY - 50);
+      ctx.restore();
+    }
+
+    // Musical Section Transition Callout Pill
+    if (
+      this.sectionBanner &&
+      performance.now() < this.sectionBanner.expiresPerfMs &&
+      (!this.cutInBanner || performance.now() >= this.cutInBanner.expiresPerfMs)
+    ) {
+      const remain = this.sectionBanner.expiresPerfMs - performance.now();
+      const alpha = Math.min(1, remain / 400);
+      ctx.save();
+      ctx.fillStyle = `rgba(25, 34, 58, ${0.84 * alpha})`;
+      ctx.strokeStyle = this._hexWithAlpha("#7ED957", 0.85 * alpha);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(w * 0.5 - 135, 18, 270, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.font = "800 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(this.sectionBanner.text, w * 0.5, 39);
+      ctx.restore();
     }
 
     // 4. Count-In Overlay before 0ms
